@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EstacionaFácil — Controle inteligente de estacionamento por placas</title>
+<meta name="description" content="Sistema de controle de estacionamento com leitura automática de placas, cobrança por permanência e painel web em tempo real.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#050a14;--bg2:#0a1322;--card:#0d1828;--card2:#111f33;
+  --line:#1c2f4a;--txt:#eaf2ff;--mut:#8ba3c2;--mut2:#5c7492;
+  --cyan:#38bdf8;--blue:#3b82f6;--violet:#818cf8;--green:#34d399;
+  --amber:#fbbf24;--red:#f87171;
+  --grad:linear-gradient(135deg,#38bdf8,#818cf8);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;overflow-x:hidden;line-height:1.6}
+::selection{background:#38bdf855}
+h1,h2,h3,.gro{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em}
+.mono{font-family:'JetBrains Mono',monospace}
+.container{max-width:1140px;margin:0 auto;padding:0 24px}
+section{padding:96px 0;position:relative}
+
+/* ---------- background ---------- */
+.bg-glow{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(700px 400px at 15% 0%,#1d4ed822,transparent 60%),
+    radial-gradient(700px 500px at 90% 15%,#7c3aed18,transparent 60%),
+    radial-gradient(600px 500px at 50% 100%,#0ea5e912,transparent 60%)}
+.grid-lines{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;
+  background-image:linear-gradient(#ffffff05 1px,transparent 1px),linear-gradient(90deg,#ffffff05 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(ellipse at 50% 0%,black 30%,transparent 75%)}
+
+/* ---------- nav ---------- */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;backdrop-filter:blur(16px);background:#050a14cc;border-bottom:1px solid #ffffff0d}
+nav .container{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;color:var(--txt)}
+.logo-mark{width:32px;height:32px;border-radius:9px;background:var(--grad);display:grid;place-items:center;box-shadow:0 0 24px #38bdf855}
+.nav-links{display:flex;gap:28px;align-items:center}
+.nav-links a{color:var(--mut);text-decoration:none;font-size:14px;font-weight:500;transition:color .2s}
+.nav-links a:hover{color:var(--txt)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:12px;font-weight:600;font-size:14px;text-decoration:none;border:0;cursor:pointer;font-family:inherit;transition:transform .15s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 8px 28px #38bdf83d}
+.btn-primary:hover{box-shadow:0 12px 36px #38bdf855}
+.btn-ghost{background:#ffffff0a;color:var(--txt);border:1px solid var(--line)}
+.btn-sm{padding:8px 16px;font-size:13px}
+
+/* ---------- hero ---------- */
+.hero{padding:170px 0 80px;text-align:center}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:99px;background:#38bdf812;border:1px solid #38bdf830;color:var(--cyan);font-size:13px;font-weight:600;margin-bottom:28px;animation:fadeUp .7s both}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #34d39955}50%{box-shadow:0 0 0 6px transparent}}
+.hero h1{font-size:clamp(40px,7vw,76px);line-height:1.05;font-weight:700;margin-bottom:24px;animation:fadeUp .7s .1s both}
+.hero h1 .grad{background:linear-gradient(120deg,#38bdf8 10%,#818cf8 50%,#c084fc 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(16px,2.2vw,20px);color:var(--mut);max-width:640px;margin:0 auto 40px;animation:fadeUp .7s .2s both}
+.hero-cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;animation:fadeUp .7s .3s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.hero-stats{display:flex;gap:0;justify-content:center;margin-top:72px;flex-wrap:wrap;animation:fadeUp .7s .5s both}
+.hstat{padding:0 40px;border-right:1px solid var(--line)}
+.hstat:last-child{border:0}
+.hstat b{display:block;font-size:34px;font-family:'Space Grotesk';background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hstat span{font-size:13px;color:var(--mut2)}
+
+/* ---------- demo ---------- */
+.section-head{text-align:center;max-width:640px;margin:0 auto 56px}
+.section-tag{color:var(--cyan);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;margin-bottom:14px;display:block}
+.section-head h2{font-size:clamp(28px,4.4vw,44px);font-weight:700;margin-bottom:16px}
+.section-head p{color:var(--mut);font-size:17px}
+
+.demo-shell{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 40px 100px #000a,0 0 0 1px #ffffff08}
+.demo-bar{display:flex;align-items:center;gap:8px;padding:13px 18px;background:#ffffff06;border-bottom:1px solid var(--line)}
+.dot{width:11px;height:11px;border-radius:50%}
+.demo-url{margin-left:12px;background:#00000055;border:1px solid var(--line);border-radius:8px;padding:4px 14px;font-size:12px;color:var(--mut2);font-family:'JetBrains Mono';flex:1;max-width:340px}
+.demo-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:0}
+
+/* camera view */
+.camview{position:relative;background:linear-gradient(180deg,#0c1526,#080e1a);min-height:420px;overflow:hidden;border-right:1px solid var(--line)}
+.cam-hud{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;z-index:5;font-size:11px;font-family:'JetBrains Mono'}
+.cam-label{display:flex;align-items:center;gap:7px;background:#000000aa;padding:5px 12px;border-radius:8px;border:1px solid var(--line)}
+.rec{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.cam-clock{background:#000000aa;padding:5px 12px;border-radius:8px;border:1px solid var(--line);color:var(--mut)}
+.scene{position:absolute;inset:0}
+.scanline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#38bdf8,transparent);opacity:0;z-index:4;box-shadow:0 0 18px #38bdf8}
+.scanline.on{animation:scan 1.5s ease-in-out infinite;opacity:1}
+@keyframes scan{0%,100%{top:18%}50%{top:78%}}
+.road{position:absolute;bottom:0;left:0;right:0;height:62%;background:
+  linear-gradient(180deg,#101a2c 0%,#0a1322 100%)}
+.road::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:4px;background:repeating-linear-gradient(180deg,#fbbf2455 0 26px,transparent 26px 52px);transform:translateX(-50%)}
+.zebra{position:absolute;top:34%;left:0;right:0;height:16%;opacity:.5;
+  background:repeating-linear-gradient(90deg,#ffffff22 0 42px,transparent 42px 84px)}
+.detection-zone{position:absolute;top:22%;bottom:16%;left:30%;right:30%;border:1px dashed #38bdf833;border-radius:8px;z-index:2}
+.car{position:absolute;bottom:14%;left:-160px;width:150px;z-index:3;transition:none;filter:drop-shadow(0 10px 14px #0009)}
+.car svg{width:100%;display:block}
+.plate-box{position:absolute;border:2px solid var(--green);border-radius:4px;z-index:4;opacity:0;pointer-events:none;box-shadow:0 0 0 1px #0008,0 0 22px #34d39955;transition:opacity .25s}
+.plate-box.on{opacity:1}
+.plate-box .corner{position:absolute;width:9px;height:9px;border:2px solid var(--green)}
+.plate-box .c1{top:-3px;left:-3px;border-right:0;border-bottom:0}
+.plate-box .c2{top:-3px;right:-3px;border-left:0;border-bottom:0}
+.plate-box .c3{bottom:-3px;left:-3px;border-right:0;border-top:0}
+.plate-box .c4{bottom:-3px;right:-3px;border-left:0;border-top:0}
+.plate-tag{position:absolute;top:-26px;left:50%;transform:translateX(-50%);background:var(--green);color:#052e1d;font-family:'JetBrains Mono';font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;white-space:nowrap}
+.ocr-read{position:absolute;bottom:18px;left:16px;right:16px;z-index:5;background:#000000cc;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-family:'JetBrains Mono';font-size:13px;display:none}
+.ocr-read.on{display:block}
+.ocr-line{display:flex;justify-content:space-between;color:var(--mut);margin-bottom:4px}
+.ocr-line:last-child{margin:0}
+.ocr-line b{color:var(--green)}
+.ocr-plate{color:var(--cyan);font-size:18px;font-weight:700;letter-spacing:.12em}
+.conf-bar{height:4px;background:#ffffff15;border-radius:99px;margin-top:8px;overflow:hidden}
+.conf-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--cyan));border-radius:99px;transition:width 1s ease}
+
+/* demo side panel */
+.demo-panel{padding:22px;background:var(--bg2);display:flex;flex-direction:column;gap:14px;min-height:420px}
+.dp-title{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut2);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.dp-live{display:flex;align-items:center;gap:6px;color:var(--green);font-size:11px}
+.ticket{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;opacity:0;transform:translateY(12px);transition:all .4s}
+.ticket.on{opacity:1;transform:none}
+.ticket-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tplate{font-family:'JetBrains Mono';font-size:21px;font-weight:700;letter-spacing:.1em}
+.tbadge{font-size:10px;font-weight:700;padding:4px 10px;border-radius:99px;text-transform:uppercase;letter-spacing:.06em}
+.tbadge.open{background:#34d39920;color:var(--green)}
+.tbadge.closed{background:#38bdf820;color:var(--cyan)}
+.trow{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);padding:5px 0;border-bottom:1px dashed #ffffff0d}
+.trow:last-child{border:0}
+.trow b{color:var(--txt);font-weight:600}
+.tamount{font-size:26px;font-weight:700;font-family:'Space Grotesk';color:var(--green)}
+.demo-log{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;min-height:80px}
+.logline{font-size:12px;font-family:'JetBrains Mono';color:var(--mut);padding:6px 10px;background:#ffffff06;border-radius:8px;border-left:2px solid var(--cyan);animation:logIn .3s both}
+.logline.ok{border-left-color:var(--green)}
+.logline.warn{border-left-color:var(--amber)}
+@keyframes logIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.demo-controls{display:flex;gap:10px;align-items:center}
+.sim-state{font-size:12px;color:var(--mut2);font-family:'JetBrains Mono'}
+
+/* ---------- como funciona ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;position:relative;overflow:hidden;transition:transform .25s,border-color .25s}
+.step:hover{transform:translateY(-5px);border-color:#38bdf855}
+.step-num{font-family:'Space Grotesk';font-size:64px;font-weight:700;position:absolute;top:8px;right:20px;color:#ffffff08;line-height:1}
+.step-icon{width:52px;height:52px;border-radius:14px;background:var(--grad);display:grid;place-items:center;margin-bottom:20px;box-shadow:0 8px 24px #38bdf833}
+.step h3{font-size:19px;margin-bottom:10px}
+.step p{color:var(--mut);font-size:14.5px}
+
+/* ---------- features ---------- */
+#features{background:linear-gradient(180deg,transparent,#0a132266 50%,transparent)}
+.features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;transition:border-color .2s,transform .2s}
+.feature:hover{border-color:#38bdf844;transform:translateY(-3px)}
+.feature-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;margin-bottom:16px;background:#38bdf814;border:1px solid #38bdf82c}
+.feature h3{font-size:16px;margin-bottom:8px}
+.feature p{color:var(--mut);font-size:14px}
+
+/* ---------- painel mock ---------- */
+.panel-showcase{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.phone{width:290px;margin:0 auto;background:#0a1322;border:1px solid var(--line);border-radius:36px;padding:12px;box-shadow:0 40px 90px #000c,0 0 0 1px #ffffff08}
+.phone-screen{background:linear-gradient(180deg,#0c1828,#081120);border-radius:26px;overflow:hidden;min-height:520px;padding:16px 12px}
+.ps-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.ps-title{font-weight:800;font-size:15px;font-family:'Space Grotesk'}
+.ps-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.ps-card{background:#ffffff08;border:1px solid #ffffff10;border-radius:12px;padding:10px}
+.ps-card b{display:block;font-size:20px;font-family:'Space Grotesk'}
+.ps-card span{font-size:10px;color:var(--mut2)}
+.ps-item{background:#ffffff06;border:1px solid #ffffff0c;border-radius:12px;padding:11px;margin-bottom:8px}
+.ps-plate{font-family:'JetBrains Mono';font-weight:700;font-size:15px;letter-spacing:.08em}
+.ps-meta{font-size:10px;color:var(--mut2);margin-top:3px}
+.ps-nav{display:flex;justify-content:space-around;background:#ffffff08;border-radius:14px;padding:8px;margin-top:6px}
+.ps-nav span{font-size:9px;color:var(--mut2)}
+.ps-nav span.act{color:var(--cyan)}
+.showcase-list{display:flex;flex-direction:column;gap:18px}
+.sli{display:flex;gap:16px}
+.sli-icon{flex-shrink:0;width:44px;height:44px;border-radius:12px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center}
+.sli h3{font-size:16px;margin-bottom:4px}
+.sli p{color:var(--mut);font-size:14px}
+
+/* ---------- stack ---------- */
+.stack-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;text-align:center;transition:border-color .2s}
+.stk:hover{border-color:#38bdf844}
+.stk b{display:block;font-size:15px;margin-bottom:4px}
+.stk span{font-size:12px;color:var(--mut2)}
+
+/* ---------- cta ---------- */
+.cta-box{background:linear-gradient(135deg,#0c1e38,#131233);border:1px solid #38bdf833;border-radius:28px;padding:64px 40px;text-align:center;position:relative;overflow:hidden}
+.cta-box::before{content:'';position:absolute;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,#38bdf81c,transparent 65%);top:-250px;left:50%;transform:translateX(-50%)}
+.cta-box h2{font-size:clamp(26px,4vw,40px);margin-bottom:14px;position:relative}
+.cta-box p{color:var(--mut);max-width:520px;margin:0 auto 32px;position:relative}
+footer{border-top:1px solid var(--line);padding:36px 0;text-align:center;color:var(--mut2);font-size:13px}
+
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(26px);transition:all .7s cubic-bezier(.2,.7,.3,1)}
+.reveal.vis{opacity:1;transform:none}
+
+@media(max-width:900px){
+  .demo-grid{grid-template-columns:1fr}
+  .camview{border-right:0;border-bottom:1px solid var(--line);min-height:340px}
+  .steps,.features-grid{grid-template-columns:1fr}
+  .panel-showcase{grid-template-columns:1fr;gap:36px}
+  .stack-grid{grid-template-columns:repeat(2,1fr)}
+  .nav-links a:not(.btn){display:none}
+  .hstat{padding:0 22px}
+  section{padding:64px 0}
+}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="grid-lines"></div>
+
+<nav>
+  <div class="container">
+    <a class="logo" href="#">
+      <span class="logo-mark">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M8 6l1.2-2h5.6L16 6"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+      </span>
+      EstacionaFácil
+    </a>
+    <div class="nav-links">
+      <a href="#demo">Demonstração</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#features">Recursos</a>
+      <a href="#painel">Painel</a>
+      <a href="#contato" class="btn btn-primary btn-sm">Solicitar proposta</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="container">
+    <div class="hero-badge"><span class="pulse"></span> Sistema em operação — demonstração ao vivo abaixo</div>
+    <h1>Seu estacionamento<br><span class="grad">enxerga cada veículo</span></h1>
+    <p>Leitura automática de placas na entrada e na saída, cobrança calculada por permanência e painel de controle em tempo real — sem cancela de papel, sem ticket perdido, sem erro de caixa.</p>
+    <div class="hero-cta">
+      <a href="#demo" class="btn btn-primary">▶&nbsp; Ver demonstração ao vivo</a>
+      <a href="#como-funciona" class="btn btn-ghost">Como funciona</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hstat"><b>2</b><span>câmeras cobrem<br>todo o fluxo</span></div>
+      <div class="hstat"><b>&lt;2s</b><span>para reconhecer<br>uma placa</span></div>
+      <div class="hstat"><b>100%</b><span>das passagens com<br>evidência fotográfica</span></div>
+      <div class="hstat"><b>R$ 0</b><span>de mensalidade em<br>software de OCR</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- DEMO -->
+<section id="demo">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">Demonstração interativa</span>
+      <h2>Veja o sistema trabalhando</h2>
+      <p>Simulação real do fluxo: o veículo entra, a câmera lê a placa, o ticket abre sozinho. Na saída, o sistema encontra a entrada e calcula o valor automaticamente.</p>
+    </div>
+    <div class="demo-shell reveal">
+      <div class="demo-bar">
+        <span class="dot" style="background:#f87171"></span>
+        <span class="dot" style="background:#fbbf24"></span>
+        <span class="dot" style="background:#34d399"></span>
+        <span class="demo-url">estacionafacil.local — painel do operador</span>
+      </div>
+      <div class="demo-grid">
+        <div class="camview">
+          <div class="cam-hud">
+            <span class="cam-label"><span class="rec"></span> <span id="camName">CÂMERA 01 · ENTRADA</span></span>
+            <span class="cam-clock mono" id="camClock">--:--:--</span>
+          </div>
+          <div class="scene">
+            <div class="road"></div>
+            <div class="zebra"></div>
+            <div class="detection-zone"></div>
+            <div class="scanline" id="scanline"></div>
+            <div class="car" id="car">
+              <svg viewBox="0 0 150 82" fill="none">
+                <path d="M14 54 L22 34 Q24 28 32 27 L52 24 L66 12 Q69 9 74 9 L108 9 Q114 9 118 13 L132 27 L142 30 Q147 32 147 38 L147 54 Q147 58 143 58 L136 58" fill="url(#carbody)" stroke="#ffffff22" stroke-width="1"/>
+                <path d="M70 14 L106 14 Q110 14 113 17 L122 26 L60 26 L68 15 Q69 14 70 14Z" fill="#0a1424" stroke="#38bdf833" stroke-width="1"/>
+                <rect x="52" y="44" width="46" height="14" rx="2.5" fill="#e8edf4"/>
+                <rect x="52" y="44" width="46" height="5" rx="2.5" fill="#2563eb"/>
+                <text x="75" y="55" text-anchor="middle" font-family="monospace" font-size="8" font-weight="bold" fill="#111827" id="carPlateText">···</text>
+                <circle cx="42" cy="58" r="13" fill="#0d1522" stroke="#334155" stroke-width="2.5"/>
+                <circle cx="42" cy="58" r="5" fill="#475569"/>
+                <circle cx="112" cy="58" r="13" fill="#0d1522" stroke="#334155" stroke-width="2.5"/>
+                <circle cx="112" cy="58" r="5" fill="#475569"/>
+                <defs><linearGradient id="carbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5a80"/><stop offset="1" stop-color="#1c3252"/></linearGradient></defs>
+              </svg>
+            </div>
+            <div class="plate-box" id="plateBox">
+              <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+              <span class="plate-tag" id="plateTag">ABC1D23</span>
+            </div>
+          </div>
+          <div class="ocr-read" id="ocrRead">
+            <div class="ocr-line"><span>PLACA DETECTADA</span><b id="ocrConf">confiança 0%</b></div>
+            <div class="ocr-line"><span class="ocr-plate" id="ocrPlate">·······</span></div>
+            <div class="conf-bar"><div class="conf-fill" id="confFill"></div></div>
+          </div>
+        </div>
+        <div class="demo-panel">
+          <div class="dp-title"><span>Ticket de estacionamento</span><span class="dp-live"><span class="pulse"></span>AO VIVO</span></div>
+          <div class="ticket" id="ticket">
+            <div class="ticket-head">
+              <span class="tplate" id="tkPlate">ABC1D23</span>
+              <span class="tbadge open" id="tkBadge">Aberto</span>
+            </div>
+            <div class="trow"><span>Entrada</span><b id="tkEntry">--:--</b></div>
+            <div class="trow"><span>Saída</span><b id="tkExit">—</b></div>
+            <div class="trow"><span>Permanência</span><b id="tkTime">em andamento…</b></div>
+            <div class="trow" id="tkAmtRow" style="display:none"><span>Valor a pagar</span><span class="tamount" id="tkAmount">R$ 0,00</span></div>
+          </div>
+          <div class="demo-log" id="demoLog"></div>
+          <div class="demo-controls">
+            <button class="btn btn-primary btn-sm" id="btnSim">▶ Simular passagem</button>
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);cursor:pointer">
+              <input type="checkbox" id="autoLoop" checked style="accent-color:#38bdf8"> repetir automaticamente
+            </label>
+          </div>
+          <span class="sim-state" id="simState">aguardando veículo…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMO FUNCIONA -->
+<section id="como-funciona">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">Como funciona</span>
+      <h2>Três passos, zero intervenção</h2>
+      <p>O fluxo inteiro acontece sem digitar nada. O operador só intervém quando o sistema pede revisão.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <span class="step-num">01</span>
+        <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M8 6l1.2-2h5.6L16 6"/><circle cx="12" cy="12.5" r="3.4"/></svg></div>
+        <h3>Câmera na entrada</h3>
+        <p>O veículo passa pela zona de leitura. A câmera detecta a placa, faz o reconhecimento óptico em menos de 2 segundos e guarda a foto como evidência.</p>
+      </div>
+      <div class="step reveal">
+        <span class="step-num">02</span>
+        <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v14H4z"/><path d="M4 9h16M9 9v10"/></svg></div>
+        <h3>Ticket abre sozinho</h3>
+        <p>O sistema valida o padrão da placa brasileira — antigo e Mercosul — e abre o ticket com data e hora. Nada de papel, nada de digitação, nada de fila.</p>
+      </div>
+      <div class="step reveal">
+        <span class="step-num">03</span>
+        <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+        <h3>Saída e cobrança</h3>
+        <p>Na saída, a segunda câmera lê a placa, o sistema encontra o ticket aberto e calcula o valor conforme sua tabela: tolerância, hora adicional, diária máxima.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">Recursos</span>
+      <h2>Tudo que a operação precisa</h2>
+      <p>Feito para o dia a dia real de um estacionamento — inclusive para quando as coisas não saem como o previsto.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2"/><rect x="8" y="9" width="8" height="6" rx="1"/></svg></div><h3>OCR local, sem mensalidade</h3><p>O reconhecimento roda no seu próprio computador. Não depende de internet nem de API paga por leitura.</p></div>
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><h3>Painel no celular</h3><p>Interface pensada para mobile: o operador acompanha pátio, caixa e revisões de qualquer lugar, no navegador.</p></div>
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 4v5c0 4.5-3 8-7 9-4-1-7-4.5-7-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Revisão humana inteligente</h3><p>Leituras incertas não viram cobrança errada: caem numa fila de revisão com a foto da placa para o operador confirmar em um toque.</p></div>
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div><h3>Tarifas do seu jeito</h3><p>Primeira hora, hora adicional, tolerância em minutos, arredondamento e diária máxima — tudo parametrizável pelo painel, sem programar.</p></div>
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.4"/><path d="M15 10h3M15 14h3"/></svg></div><h3>Evidência de tudo</h3><p>Cada passagem guarda foto do veículo e da placa, horário exato e câmera de origem. Fim das disputas de “eu não fiquei esse tempo”.</p></div>
+      <div class="feature reveal"><div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M12 8v4l2.5 2.5"/><circle cx="12" cy="12" r="9"/></svg></div><h3>Funciona offline</h3><p>Servidor local na sua rede: se a internet cair, o estacionamento continua operando normalmente.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PAINEL -->
+<section id="painel">
+  <div class="container">
+    <div class="panel-showcase">
+      <div class="reveal">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="ps-header"><span class="ps-title">EstacionaFácil</span><span class="pulse"></span></div>
+            <div class="ps-cards">
+              <div class="ps-card"><b>23</b><span>no pátio</span></div>
+              <div class="ps-card"><b>87</b><span>entradas hoje</span></div>
+              <div class="ps-card"><b>R$ 1.4k</b><span>caixa do dia</span></div>
+              <div class="ps-card"><b style="color:var(--amber)">2</b><span>revisões</span></div>
+            </div>
+            <div class="ps-item"><div style="display:flex;justify-content:space-between"><span class="ps-plate">BRA2E19</span><span class="tbadge open">Pátio</span></div><div class="ps-meta">entrou 13:42 · há 1h 18min · parcial R$ 12,00</div></div>
+            <div class="ps-item"><div style="display:flex;justify-content:space-between"><span class="ps-plate">GHK4F55</span><span class="tbadge open">Pátio</span></div><div class="ps-meta">entrou 14:05 · há 55min · parcial R$ 12,00</div></div>
+            <div class="ps-item"><div style="display:flex;justify-content:space-between"><span class="ps-plate">MNO1234</span><span class="tbadge closed">Pago</span></div><div class="ps-meta">2h 10min · R$ 18,00 · saiu 14:31</div></div>
+            <div class="ps-nav"><span class="act">Dashboard</span><span>Pátio</span><span>Revisões</span><span>Câmeras</span><span>Tarifas</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="reveal">
+        <span class="section-tag">Painel do operador</span>
+        <h2 style="font-size:clamp(26px,3.6vw,38px);margin-bottom:28px">Controle total,<br>na palma da mão</h2>
+        <div class="showcase-list">
+          <div class="sli"><div class="sli-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M3 13h4l2-7 4 12 2.5-7H21"/></svg></div><div><h3>Dashboard em tempo real</h3><p>Veículos no pátio, entradas do dia, faturamento e pendências — atualizado sozinho a cada poucos segundos.</p></div></div>
+          <div class="sli"><div class="sli-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.4"/></svg></div><div><h3>Câmeras ao vivo</h3><p>As duas câmeras aparecem embutidas no painel, com status de conexão e alerta automático se alguma cair.</p></div></div>
+          <div class="sli"><div class="sli-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 4v5c0 4.5-3 8-7 9-4-1-7-4.5-7-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div><div><h3>Exceções resolvidas em um toque</h3><p>Placa suja, leitura duvidosa, saída sem entrada: o operador confere a foto, corrige se preciso e confirma — sem travar a operação.</p></div></div>
+          <div class="sli"><div class="sli-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 01-.4 2.4l2 1.6-2 3.4-2.4-1a7 7 0 01-2.1 1.2L13.7 22h-3.4l-.4-2.4a7 7 0 01-2.1-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 015 12a7 7 0 01.4-2.4l-2-1.6 2-3.4 2.4 1A7 7 0 019.9 4.4L10.3 2h3.4l.4 2.4a7 7 0 012.1 1.2l2.4-1 2 3.4-2 1.6A7 7 0 0119 12z"/></svg></div><div><h3>Começa simples, escala depois</h3><p>Na instalação inicial, dois celulares comuns funcionam como câmeras. Quando quiser, migra para câmeras IP profissionais sem trocar o sistema.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STACK -->
+<section>
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">Tecnologia</span>
+      <h2>Base sólida e moderna</h2>
+      <p>Construído com tecnologias abertas e consolidadas — sem licença de software por leitura, sem dependência de nuvem.</p>
+    </div>
+    <div class="stack-grid reveal">
+      <div class="stk"><b>Visão computacional</b><span>OCR + detecção de placa rodando localmente</span></div>
+      <div class="stk"><b>Mercosul + antiga</b><span>validação dos dois padrões de placa do Brasil</span></div>
+      <div class="stk"><b>Painel web</b><span>responsivo, mobile-first, em tempo real</span></div>
+      <div class="stk"><b>Servidor local</b><span>dados na sua rede, backup simples</span></div>
+      <div class="stk"><b>Câmeras IP / celular</b><span>RTSP, MJPEG ou snapshots HTTP</span></div>
+      <div class="stk"><b>Tarifa versionada</b><span>histórico preservado ao mudar preços</span></div>
+      <div class="stk"><b>Evidências</b><span>foto de veículo e placa em cada evento</span></div>
+      <div class="stk"><b>Revisão assistida</b><span>confiança do OCR decide o que vira cobrança</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section id="contato">
+  <div class="container">
+    <div class="cta-box reveal">
+      <h2>Pronto para modernizar<br>seu estacionamento?</h2>
+      <p>Implantação por fases: começamos com a prova de conceito no seu pátio real, medimos a precisão e só então partimos para a operação completa. Sem compromisso cego.</p>
+      <a href="#demo" class="btn btn-primary">▶&nbsp; Ver a demonstração novamente</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">EstacionaFácil — Controle inteligente de estacionamento · demonstração interativa</div>
+</footer>
+
+<script>
+/* ================= demo simulation ================= */
+const $=id=>document.getElementById(id);
+const plates=['ABC1D23','BRA2E19','GHK4F55','XYZ9A87','MNO1C34','PQR7D21'];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let running=false;
+
+function now(){return new Date()}
+function fmt(d){return d.toTimeString().slice(0,5)}
+function money(c){return 'R$ '+(c/100).toFixed(2).replace('.',',')}
+
+setInterval(()=>{$('camClock').textContent=new Date().toTimeString().slice(0,8)},1000);
+
+function log(msg,cls=''){
+  const el=document.createElement('div');el.className='logline '+cls;el.textContent=msg;
+  const box=$('demoLog');box.appendChild(el);
+  while(box.children.length>5)box.removeChild(box.firstChild);
+}
+function setState(t){$('simState').textContent=t}
+function setCam(n){$('camName').textContent=n}
+
+function carTo(x,dur){
+  return new Promise(res=>{
+    const car=$('car');car.style.transition=`left ${dur}ms cubic-bezier(.45,.05,.35,1)`;
+    requestAnimationFrame(()=>{car.style.left=x+'px'});
+    setTimeout(res,dur);
+  });
+}
+function positionPlateBox(){
+  const car=$('car'),cv=document.querySelector('.camview'),box=$('plateBox');
+  const cr=car.getBoundingClientRect(),vr=cv.getBoundingClientRect();
+  // plate is at ~35%-65% of car width, around middle height
+  const w=cr.width*0.31,h=cr.width*0.095;
+  const x=cr.left-vr.left+cr.width*0.345;
+  const y=cr.top-vr.top+cr.height*0.545;
+  Object.assign(box.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+}
+
+async function typePlate(plate){
+  const el=$('ocrPlate');el.textContent='';
+  for(const ch of plate){el.textContent+=ch;await sleep(70)}
+}
+async function countConf(){
+  const target=92+Math.floor(Math.random()*7);
+  $('confFill').style.width=target+'%';
+  let v=0;const el=$('ocrConf');
+  while(v<target){v=Math.min(target,v+Math.ceil(Math.random()*9));el.textContent='confiança '+v+'%';await sleep(60)}
+  return target;
+}
+
+async function simulate(){
+  if(running)return;running=true;
+  const plate=plates[Math.floor(Math.random()*plates.length)];
+  $('carPlateText').textContent=plate;
+  const cv=document.querySelector('.camview');
+  const W=cv.clientWidth;
+  const stopX=W*0.5-75;
+
+  // reset
+  $('ticket').classList.remove('on');
+  $('tkAmtRow').style.display='none';
+  $('tkBadge').className='tbadge open';$('tkBadge').textContent='Aberto';
+  $('tkExit').textContent='—';$('tkTime').textContent='em andamento…';
+  $('ocrRead').classList.remove('on');$('plateBox').classList.remove('on');
+  $('confFill').style.width='0';
+  $('car').style.transition='none';$('car').style.left='-170px';
+  await sleep(400);
+
+  /* ---- ENTRY ---- */
+  setCam('CÂMERA 01 · ENTRADA');
+  setState('veículo se aproximando da entrada…');
+  log('movimento detectado na entrada','warn');
+  await carTo(stopX,2100);
+  setState('veículo na zona de leitura — analisando…');
+  $('scanline').classList.add('on');
+  await sleep(900);
+  positionPlateBox();
+  $('plateBox').classList.add('on');
+  $('plateTag').textContent=plate;
+  $('ocrRead').classList.add('on');
+  await typePlate(plate);
+  const conf=await countConf();
+  $('scanline').classList.remove('on');
+  const entry=now();
+  log(`OCR entrada: ${plate} (${conf}%)`,'ok');
+  log('padrão Mercosul validado ✓','ok');
+  log('ticket aberto automaticamente','ok');
+  setState('ticket aberto — entrada registrada');
+  $('tkPlate').textContent=plate;
+  $('tkEntry').textContent=fmt(entry);
+  $('ticket').classList.add('on');
+  await sleep(1400);
+
+  // car drives through
+  setState('veículo liberado — entrando no pátio');
+  await carTo(W+180,1700);
+  $('plateBox').classList.remove('on');
+  $('ocrRead').classList.remove('on');
+  await sleep(1200);
+
+  // simulate elapsed time ticking
+  setState('veículo no pátio — permanência contando…');
+  const fakeMinutes=120+Math.floor(Math.random()*70); // 2h-3h10
+  for(let m=1;m<=4;m++){
+    const mm=Math.round(fakeMinutes*m/4);
+    $('tkTime').textContent=`${Math.floor(mm/60)}h ${String(mm%60).padStart(2,'0')}min`;
+    await sleep(650);
+  }
+  await sleep(600);
+
+  /* ---- EXIT ---- */
+  setCam('CÂMERA 02 · SAÍDA');
+  $('car').style.transition='none';$('car').style.left='-170px';
+  await sleep(300);
+  setState('veículo se aproximando da saída…');
+  log('movimento detectado na saída','warn');
+  await carTo(stopX,2100);
+  setState('lendo placa na saída…');
+  $('scanline').classList.add('on');
+  await sleep(800);
+  positionPlateBox();
+  $('plateBox').classList.add('on');
+  $('ocrRead').classList.add('on');
+  await typePlate(plate);
+  await countConf();
+  $('scanline').classList.remove('on');
+  log(`OCR saída: ${plate}`,'ok');
+  log('ticket aberto encontrado ✓','ok');
+
+  // pricing: first hour R$12, additional R$6/h, tolerance 10min
+  const tol=10,billable=Math.max(0,fakeMinutes-tol);
+  const hours=Math.ceil(billable/60)||0;
+  const cents=hours<=0?0:1200+Math.max(0,hours-1)*600;
+  const exit=now();
+  $('tkExit').textContent=fmt(exit);
+  $('tkTime').textContent=`${Math.floor(fakeMinutes/60)}h ${String(fakeMinutes%60).padStart(2,'0')}min`;
+  $('tkBadge').className='tbadge closed';$('tkBadge').textContent='Fechado';
+  $('tkAmtRow').style.display='flex';
+  // count up amount
+  const amtEl=$('tkAmount');let a=0;
+  const steps=22;
+  for(let i=1;i<=steps;i++){amtEl.textContent=money(Math.round(cents*i/steps));await sleep(40)}
+  log(`permanência: ${Math.floor(fakeMinutes/60)}h${String(fakeMinutes%60).padStart(2,'0')} · tolerância ${tol}min`,'ok');
+  log(`valor calculado: ${money(cents)}`,'ok');
+  setState('cobrança calculada — passagem concluída');
+  await sleep(2000);
+  await carTo(W+180,1700);
+  $('plateBox').classList.remove('on');
+  $('ocrRead').classList.remove('on');
+  setState('aguardando veículo…');
+  running=false;
+
+  if($('autoLoop').checked){await sleep(2600);simulate()}
+}
+
+$('btnSim').onclick=()=>{if(!running)simulate()};
+// auto start when demo scrolls into view
+let started=false;
+new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting&&!started){started=true;setTimeout(simulate,700)}})
+},{threshold:.35}).observe(document.querySelector('.demo-shell'));
+
+/* reveal on scroll */
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}})
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
